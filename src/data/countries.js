@@ -1,3 +1,5 @@
+import { getLang } from "../i18n.js"
+
 // 193 UN member states: ISO2 | name | currency | region
 const RAW = {
   Asia: `AF|Afghanistan|AFN;AM|Armenia|AMD;AZ|Azerbaijan|AZN;BH|Bahrain|BHD;BD|Bangladesh|BDT;BT|Bhutan|BTN;BN|Brunei|BND;KH|Cambodia|KHR;CN|China|CNY;GE|Georgia|GEL;IN|India|INR;ID|Indonesia|IDR;IR|Iran|IRR;IQ|Iraq|IQD;IL|Israel|ILS;JP|Japan|JPY;JO|Jordan|JOD;KZ|Kazakhstan|KZT;KW|Kuwait|KWD;KG|Kyrgyzstan|KGS;LA|Laos|LAK;LB|Lebanon|LBP;MY|Malaysia|MYR;MV|Maldives|MVR;MN|Mongolia|MNT;MM|Myanmar|MMK;NP|Nepal|NPR;KP|North Korea|KPW;OM|Oman|OMR;PK|Pakistan|PKR;PH|Philippines|PHP;QA|Qatar|QAR;SA|Saudi Arabia|SAR;SG|Singapore|SGD;KR|South Korea|KRW;LK|Sri Lanka|LKR;SY|Syria|SYP;TJ|Tajikistan|TJS;TH|Thailand|THB;TL|Timor-Leste|USD;TR|Türkiye|TRY;TM|Turkmenistan|TMT;AE|United Arab Emirates|AED;UZ|Uzbekistan|UZS;VN|Vietnam|VND;YE|Yemen|YER`,
@@ -18,28 +20,29 @@ export const COUNTRIES = REGIONS.flatMap((region) =>
 
 export const CURRENCIES = [...new Set(COUNTRIES.map((c) => c.cur))]
 
-export const BY_ISO =Object.fromEntries(COUNTRIES.map((c) => [c.iso, c]))
+export const BY_ISO = Object.fromEntries(COUNTRIES.map((c) => [c.iso, c]))
 
 export const POPULAR = ["US", "DE", "GB", "AE", "SA", "IN", "BD", "CN", "JP", "CA", "AU", "SG"]
 
 /** Major currencies shown in "Today in …" — home currency is filtered out at runtime. */
 export const MAJORS = ["US", "DE", "GB", "AE", "SA", "JP", "CN", "IN", "CA", "AU", "CH", "SG"]
 
-/** Plural display name, e.g. INR → "Indian rupees". */
+/** Plural display name in the current language, e.g. INR → "Indian rupees" (en), "roupies indiennes" (fr). */
 const pluralCache = {}
-export function currencyPlural(code) {
-  if (code === "BDT") return "Taka"
-  if (!(code in pluralCache)) {
+export function currencyPlural(code, lang = getLang()) {
+  if (code === "BDT" && lang === "en") return "Taka"
+  const key = lang + code
+  if (!(key in pluralCache)) {
     try {
-      const part = new Intl.NumberFormat("en", { style: "currency", currency: code, currencyDisplay: "name" })
+      const part = new Intl.NumberFormat(lang, { style: "currency", currency: code, currencyDisplay: "name" })
         .formatToParts(2)
         .find((p) => p.type === "currency")?.value
-      pluralCache[code] = part ? part.replace(/^\w/, (ch) => ch.toUpperCase()) : code
+      pluralCache[key] = part ? (lang === "en" ? part.replace(/^\w/, (ch) => ch.toUpperCase()) : part) : code
     } catch {
-      pluralCache[code] = code
+      pluralCache[key] = code
     }
   }
-  return pluralCache[code]
+  return pluralCache[key]
 }
 
 export const CORRIDORS = ["AE", "SA", "US", "GB", "MY", "QA", "KW", "OM", "SG", "IT", "CA", "AU"]
@@ -48,17 +51,36 @@ export const TICKER = ["US", "DE", "GB", "AE", "SA", "QA", "KW", "OM", "MY", "SG
 
 export const flagUrl = (iso, w = 80) => `https://flagcdn.com/w${w}/${iso.toLowerCase()}.png`
 
-const nameFmt = new Intl.DisplayNames(["en"], { type: "currency" })
+const fmtCache = {}
+const displayNames = (lang, type) => (fmtCache[lang + type] ??= new Intl.DisplayNames([lang, "en"], { type }))
+
+/** Currency name in the current language, e.g. INR → "Indian Rupee" / "भारतीय रुपया". */
 const nameCache = {}
-export function currencyName(code) {
-  if (!(code in nameCache)) {
+export function currencyName(code, lang = getLang()) {
+  const key = lang + code
+  if (!(key in nameCache)) {
     try {
-      nameCache[code] = nameFmt.of(code)
+      nameCache[key] = displayNames(lang, "currency").of(code)
     } catch {
-      nameCache[code] = code
+      nameCache[key] = code
     }
   }
-  return nameCache[code]
+  return nameCache[key]
+}
+
+/** Country name in the current language (falls back to the English name). */
+const countryCache = {}
+export function countryName(iso, lang = getLang()) {
+  if (lang === "en") return BY_ISO[iso]?.name ?? iso
+  const key = lang + iso
+  if (!(key in countryCache)) {
+    try {
+      countryCache[key] = displayNames(lang, "region").of(iso) || BY_ISO[iso]?.name
+    } catch {
+      countryCache[key] = BY_ISO[iso]?.name ?? iso
+    }
+  }
+  return countryCache[key]
 }
 
 const symCache = {}

@@ -2,16 +2,13 @@ import { useMemo, useState } from "react"
 import { motion } from "motion/react"
 import { LayoutGrid, List, Search, Star, X } from "lucide-react"
 import { Flag } from "@/components/Flag"
-import { BY_ISO, COUNTRIES, REGIONS, currencyName, currencySymbol } from "@/data/countries"
+import { BY_ISO, COUNTRIES, REGIONS, countryName, currencyName, currencySymbol } from "@/data/countries"
+import { t } from "@/i18n"
 import { changePct, convert, fmt, pairSeries } from "@/lib/rates"
 import { ChangeBadge } from "@/components/Charts"
 import { cn } from "@/lib/utils"
 
-const SORTS = {
-  name: "Name A–Z",
-  high: "Highest amount",
-  low: "Lowest amount",
-}
+const SORTS = ["name", "high", "low"]
 
 export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, onTogglePin, onPick }) {
   const [q, setQ] = useState("")
@@ -27,6 +24,7 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
     const query = q.trim().toLowerCase()
     let list = COUNTRIES.map((c) => ({
       ...c,
+      label: countryName(c.iso),
       value: convert(amount, base.cur, c.cur, rates),
       unit: convert(1, base.cur, c.cur, rates),
       inHome: convert(1, c.cur, homeCur, rates),
@@ -37,6 +35,7 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
       if (!query) return true
       return (
         c.name.toLowerCase().includes(query) ||
+        c.label.toLowerCase().includes(query) ||
         c.cur.toLowerCase().includes(query) ||
         currencyName(c.cur).toLowerCase().includes(query)
       )
@@ -44,7 +43,7 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
     if (sort === "name") {
       // home country first, then pinned, then A–Z
       const rank = (c) => (c.iso === home ? 0 : pinned.includes(c.iso) ? 1 : 2)
-      list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+      list.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label))
     } else {
       const dir = sort === "high" ? -1 : 1
       list.sort((a, b) => ((a.unit ?? Infinity) - (b.unit ?? Infinity)) * dir)
@@ -58,18 +57,13 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
     <section id="world" className="mx-auto max-w-6xl scroll-mt-16 border-t border-neutral-200 px-5 pt-20 pb-24">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-sm font-medium text-neutral-500">All countries</p>
+          <p className="text-sm font-medium text-neutral-500">{t("world_label")}</p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
-            <span className="tabular-nums">
-              {currencySymbol(base.cur)}
-              {fmt(amount, base.cur)}
-            </span>{" "}
-            {base.cur} in every country
+            {t("world_h2", { amount: currencySymbol(base.cur) + fmt(amount, base.cur), code: base.cur })}
           </h2>
         </div>
-        <p className="max-w-sm text-sm text-neutral-500 md:text-right">
-          What your {currencyName(base.cur)} is worth in all {COUNTRIES.length} countries. Select one to open it in
-          the converter.
+        <p className="max-w-sm text-sm text-neutral-500 md:text-end">
+          {t("world_desc", { name: currencyName(base.cur), code: base.cur, n: COUNTRIES.length })}
         </p>
       </div>
 
@@ -77,18 +71,18 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
       <div className="sticky top-16 z-30 -mx-5 mt-8 bg-white/90 px-5 py-3 backdrop-blur-xl">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-neutral-400" />
+            <Search className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-neutral-400" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search country or currency…"
-              className="h-10 w-full rounded-full border border-neutral-200 bg-white pr-9 pl-10 text-sm outline-none transition focus:border-neutral-950"
+              placeholder={t("search_ph")}
+              className="h-10 w-full rounded-full border border-neutral-200 bg-white pe-9 ps-10 text-sm outline-none transition focus:border-neutral-950"
             />
             {q && (
               <button
                 onClick={() => setQ("")}
-                aria-label="Clear search"
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-neutral-400 hover:text-neutral-950"
+                aria-label={t("clear")}
+                className="absolute top-1/2 end-3 -translate-y-1/2 text-neutral-400 hover:text-neutral-950"
               >
                 <X className="size-4" />
               </button>
@@ -96,16 +90,16 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
           </div>
 
           <div className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
-            {tabs.map((t) => (
+            {tabs.map((tab) => (
               <button
-                key={t}
-                onClick={() => setRegion(t)}
+                key={tab}
+                onClick={() => setRegion(tab)}
                 className={cn(
                   "relative h-9 shrink-0 rounded-full px-3.5 text-sm transition-colors",
-                  region === t ? "font-medium text-white" : "text-neutral-600 hover:bg-neutral-100"
+                  region === tab ? "font-medium text-white" : "text-neutral-600 hover:bg-neutral-100"
                 )}
               >
-                {region === t && (
+                {region === tab && (
                   <motion.span
                     layoutId="region-pill"
                     className="absolute inset-0 rounded-full bg-neutral-950"
@@ -113,8 +107,8 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
                   />
                 )}
                 <span className="relative flex items-center gap-1">
-                  {t === "Pinned" && <Star className="size-3" />}
-                  {t}
+                  {tab === "Pinned" && <Star className="size-3" />}
+                  {t("region_" + tab)}
                 </span>
               </button>
             ))}
@@ -126,9 +120,9 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
               onChange={(e) => setSort(e.target.value)}
               className="h-9 flex-1 rounded-full border border-neutral-200 bg-white px-3 text-sm outline-none lg:flex-none"
             >
-              {Object.entries(SORTS).map(([k, v]) => (
+              {SORTS.map((k) => (
                 <option key={k} value={k}>
-                  {v}
+                  {t("sort_" + k)}
                 </option>
               ))}
             </select>
@@ -155,8 +149,7 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
       </div>
 
       <p className="mt-2 mb-4 text-sm text-neutral-500">
-        Showing <span className="font-semibold text-neutral-950">{rows.length}</span> of {COUNTRIES.length}{" "}
-        countries
+        {t("showing", { n: rows.length, total: COUNTRIES.length })}
       </p>
 
       {!rates ? (
@@ -167,7 +160,7 @@ export function WorldRates({ baseIso, baseAmount, rates, history, home, pinned, 
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-neutral-300 py-16 text-center text-sm text-neutral-500">
-          {region === "Pinned" ? "No pinned countries yet — tap the star on any card." : "No countries match your search."}
+          {region === "Pinned" ? t("empty_pinned") : t("empty_search")}
         </div>
       ) : view === "grid" ? (
         <div className="grid gap-px overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-200 sm:grid-cols-2 lg:grid-cols-4">
@@ -221,7 +214,7 @@ function PinButton({ iso, pinned, onTogglePin, dark }) {
         e.stopPropagation()
         onTogglePin(iso)
       }}
-      aria-label={pinned ? "Unpin" : "Pin"}
+      aria-label={pinned ? t("unpin") : t("pin")}
       className={cn(
         "grid size-8 place-items-center rounded-full transition",
         dark ? "hover:bg-white/10" : "hover:bg-neutral-100",
@@ -251,7 +244,7 @@ function RateCard({ c, home: homeIso, homeCur, pinned, onTogglePin, onPick }) {
       <div className="flex items-center gap-3">
         <Flag iso={c.iso} className="h-6 w-8 rounded" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{c.name}</p>
+          <p className="truncate text-sm font-medium">{c.label}</p>
           <p className={cn("truncate text-xs", home ? "text-neutral-400" : "text-neutral-500")}>
             {currencyName(c.cur)}
           </p>
@@ -267,7 +260,7 @@ function RateCard({ c, home: homeIso, homeCur, pinned, onTogglePin, onPick }) {
         <ChangeBadge pct={c.pct} dark={home} />
       </div>
       <p className={cn("mt-1 truncate text-xs tabular-nums", home ? "text-neutral-400" : "text-neutral-500")}>
-        {c.cur === homeCur ? "Your currency" : `1 ${c.cur} = ${fmt(c.inHome, homeCur)} ${homeCur}`}
+        {c.cur === homeCur ? t("your_currency") : `1 ${c.cur} = ${fmt(c.inHome, homeCur)} ${homeCur}`}
       </p>
     </div>
   )
@@ -289,7 +282,7 @@ function RateRow({ c, base, homeIso, pinned, onTogglePin, onPick }) {
     >
       <Flag iso={c.iso} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{c.name}</p>
+        <p className="truncate text-sm font-medium">{c.label}</p>
         <p className="truncate text-xs text-neutral-500 sm:hidden">{c.cur}</p>
       </div>
       <p className="hidden w-48 truncate text-xs text-neutral-500 sm:block">{currencyName(c.cur)}</p>

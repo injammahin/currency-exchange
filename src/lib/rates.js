@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { getLang, t } from "@/i18n"
 
 const CACHE_KEY = "mudra:rates:v1"
 const TTL = 60 * 60 * 1000 // 1 hour
@@ -203,10 +204,10 @@ export function toInputString(n) {
 export function timeAgo(ts) {
   if (!ts) return ""
   const s = Math.round((Date.now() - ts) / 1000)
-  if (s < 60) return "just now"
+  if (s < 60) return t("just_now")
   const m = Math.round(s / 60)
-  if (m < 60) return `${m} min ago`
+  if (m < 60) return t("min_ago", { n: m })
   const h = Math.round(m / 60)
-  if (h < 24) return `${h} hr ago`
-  return new Date(ts).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+  if (h < 24) return t("hr_ago", { n: h })
+  return new Date(ts).toLocaleDateString(getLang(), { day: "numeric", month: "short" })
 }
