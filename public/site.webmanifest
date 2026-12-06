@@ -1,0 +1,10 @@
+{
+  "name": "Mudra — Currency Converter",
+  "short_name": "Mudra",
+  "description": "Live currency converter for all 193 countries.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
